@@ -1,6 +1,6 @@
 # xmip-core-archive-google-cloud-storage
 
-Google Cloud Storage archive target: one item is one object in a bucket, its TOML metadata a second object under `.meta`, each created only where none is and never written over. A technology of [xmip-core-archive](https://github.com/IlleNilsson/xmip-core-archive).
+Google Cloud Storage archive target: one item is one object in a bucket, its TOML metadata a second object under `.meta`, each created only where none is and never written over. A technology of [xmip-core-archive](https://github.com/xmip-io/xmip-core-archive).
 
 ## An archived item is never written over
 
@@ -9,4 +9,4 @@ An item is two objects: its bytes at `<prefix>/<data_type>/<identifier>` and its
 ## Verification
 
 The included workflow is manual-only and calls the versioned shared workflow at
-`IlleNilsson/.github@v1`.
+`xmip-io/.github@v1`.
