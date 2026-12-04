@@ -19,7 +19,8 @@
 //! receipt and error types, and on the google-cloud-storage transport
 //! technology for the requests — the JSON API with a bearer token.
 //! Obtaining the token is outside this crate, as it is outside the
-//! transport's: the archive is configured with one.
+//! transport's: the archive is handed what its identity's presenter says of
+//! one, `Bearer <token>`, as it is.
 //!
 //! An archive never deletes and never writes over (ADR-0040): this one
 //! creates and gets, nothing else. The receipt is
@@ -37,7 +38,7 @@ use google_cloud_storage::Client;
 /// An archive that keeps items as objects under one prefix of one bucket.
 pub struct GcsArchive {
     endpoint: String,
-    token: String,
+    authorization: String,
     bucket: String,
     prefix: String,
     timeout: Option<Duration>,
@@ -46,16 +47,17 @@ pub struct GcsArchive {
 impl GcsArchive {
     /// An archive writing to `bucket` at `endpoint` —
     /// `https://storage.googleapis.com` in the cloud, `http://host:port` for
-    /// an emulator — presenting `token` as the bearer, under no prefix.
+    /// an emulator — presenting `authorization`, what its identity's
+    /// presenter says in `Authorization` (`Bearer <token>`), under no prefix.
     #[must_use]
     pub fn new(
         endpoint: impl Into<String>,
-        token: impl Into<String>,
+        authorization: impl Into<String>,
         bucket: impl Into<String>,
     ) -> Self {
         Self {
             endpoint: endpoint.into(),
-            token: token.into(),
+            authorization: authorization.into(),
             bucket: bucket.into(),
             prefix: String::new(),
             timeout: None,
@@ -79,7 +81,8 @@ impl GcsArchive {
     /// The bucket as one client speaks to it, for one archive or restore:
     /// its requests share that client's connections.
     fn bucket(&self) -> Result<Bucket<'_>, ArchiveError> {
-        let client = Client::new(&self.endpoint, &self.token).map_err(ArchiveError::caused_by)?;
+        let client =
+            Client::new(&self.endpoint, &self.authorization).map_err(ArchiveError::caused_by)?;
         let client = match self.timeout {
             Some(timeout) => client.timing_out_after(timeout),
             None => client,
@@ -154,6 +157,7 @@ mod tests {
     use archive::checksum;
     use archive::fixture::{item, secs};
     use archive::sidecar::Sidecar;
+    use google_cloud_storage::session::bearer;
     use google_cloud_storage::{Event, Session};
     use std::assert_matches;
     use std::net::TcpListener;
@@ -189,9 +193,13 @@ mod tests {
     }
 
     fn store(address: &str) -> GcsArchive {
-        GcsArchive::new(format!("http://{address}"), "ya29.token", "orders-archive")
-            .with_prefix("retained")
-            .timing_out_after(secs(2))
+        GcsArchive::new(
+            format!("http://{address}"),
+            bearer("ya29.token"),
+            "orders-archive",
+        )
+        .with_prefix("retained")
+        .timing_out_after(secs(2))
     }
 
     #[test]
@@ -267,8 +275,12 @@ mod tests {
                 .contains("is not an item this archive completed"),
             "{missing}"
         );
-        let other = GcsArchive::new(format!("http://{address}"), "other", "orders-archive")
-            .timing_out_after(secs(2));
+        let other = GcsArchive::new(
+            format!("http://{address}"),
+            bearer("other"),
+            "orders-archive",
+        )
+        .timing_out_after(secs(2));
         let refused = other.archive(item("json#4")).expect_err("wrong token");
         assert!(refused.message.contains("401"), "{refused}");
         far_end.join().expect("thread");
