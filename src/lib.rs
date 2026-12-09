@@ -29,6 +29,7 @@
 //! its checksum, and restoring checks the bytes that come back against it
 //! and the metadata.
 
+use std::fmt;
 use std::time::Duration;
 
 use archive::named::{self, Created, Named};
@@ -42,6 +43,20 @@ pub struct GcsArchive {
     bucket: String,
     prefix: String,
     timeout: Option<Duration>,
+}
+
+/// Every field but what `Authorization` says, which carries the token: a
+/// secret, never shown.
+impl fmt::Debug for GcsArchive {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("GcsArchive")
+            .field("endpoint", &self.endpoint)
+            .field("authorization", &"<secret>")
+            .field("bucket", &self.bucket)
+            .field("prefix", &self.prefix)
+            .field("timeout", &self.timeout)
+            .finish()
+    }
 }
 
 impl GcsArchive {
@@ -137,7 +152,7 @@ impl Named for Bucket<'_> {
 
     /// The object a receipt names, in this archive's bucket only: every
     /// read is made there.
-    fn key(&self, location: &str) -> Result<String, ArchiveError> {
+    fn key<'a>(&self, location: &'a str) -> Result<&'a str, ArchiveError> {
         let (bucket, key) = location::bucket_key("google-cloud-storage", location)?;
         if bucket != self.name {
             return Err(ArchiveError {
@@ -147,7 +162,7 @@ impl Named for Bucket<'_> {
                 ),
             });
         }
-        Ok(key.to_string())
+        Ok(key)
     }
 }
 
@@ -223,7 +238,7 @@ mod tests {
         let meta = held
             .get("orders-archive/retained/.meta/json/json#1")
             .expect("the metadata beside it");
-        let sidecar = Sidecar::parse(std::str::from_utf8(meta).expect("text")).expect("TOML");
+        let sidecar = Sidecar::parse(str::from_utf8(meta).expect("text")).expect("TOML");
         assert_eq!(
             (sidecar.identifier, sidecar.checksum, sidecar.metadata),
             ("json#1".to_string(), checksum, original.metadata)
@@ -291,7 +306,7 @@ mod tests {
             "google-cloud-storage://orders-archive/retained/.meta/json/json#3",
         ] {
             receipt.location = location.to_string();
-            assert!(store.restore(&receipt).is_err(), "{location}");
+            assert_matches!(store.restore(&receipt), Err(_), "{location}");
         }
         receipt.location = "google-cloud-storage://another/retained/json/json#3".to_string();
         let elsewhere = store.restore(&receipt).expect_err("another bucket");
@@ -336,7 +351,7 @@ mod tests {
                 .contains("is archived already with other bytes"),
             "{refused}"
         );
-        let mut other_type = original.clone();
+        let mut other_type = original;
         other_type.data_type = "text_plain".to_string();
         let refused = store.archive(other_type).expect_err("laid out alike");
         assert!(
