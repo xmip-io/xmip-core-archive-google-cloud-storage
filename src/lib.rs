@@ -81,12 +81,9 @@ impl GcsArchive {
     /// The bucket as one client speaks to it, for one archive or restore:
     /// its requests share that client's connections.
     fn bucket(&self) -> Result<Bucket<'_>, ArchiveError> {
-        let client =
-            Client::new(&self.endpoint, &self.authorization).map_err(ArchiveError::caused_by)?;
-        let client = match self.timeout {
-            Some(timeout) => client.timing_out_after(timeout),
-            None => client,
-        };
+        let client = Client::new(&self.endpoint, &self.authorization)
+            .map_err(ArchiveError::caused_by)?
+            .timing_out_after(self.timeout);
         Ok(Bucket {
             client,
             name: &self.bucket,
@@ -157,8 +154,8 @@ mod tests {
     use archive::checksum;
     use archive::fixture::{item, secs};
     use archive::sidecar::Sidecar;
-    use google_cloud_storage::session::bearer;
     use google_cloud_storage::{Event, Session};
+    use http::bearer::authorization as bearer;
     use std::assert_matches;
     use std::net::TcpListener;
     use std::thread::JoinHandle;
@@ -183,7 +180,7 @@ mod tests {
         let handle = std::thread::spawn(move || {
             let mut session = Session::new("ya29.token")
                 .with_objects(held)
-                .timing_out_after(secs(2));
+                .timing_out_after(Some(secs(2)));
             let events = (0..requests)
                 .map(|_| session.serve_one(&listener).expect("served"))
                 .collect();
