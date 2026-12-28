@@ -61,8 +61,9 @@ impl fmt::Debug for GcsArchive {
 
 impl GcsArchive {
     /// An archive writing to `bucket` at `endpoint` —
-    /// `https://storage.googleapis.com` in the cloud, `http://host:port` for
-    /// an emulator — presenting `authorization`, what its identity's
+    /// `https://storage.googleapis.com` at Google, `http://127.0.0.1:port`
+    /// for an emulator on this machine, any other `http://` refused as the
+    /// token would go in the clear — presenting `authorization`, what its identity's
     /// presenter says in `Authorization` (`Bearer <token>`), under no prefix.
     #[must_use]
     pub fn new(
@@ -267,6 +268,18 @@ mod tests {
             ))
         };
         assert_eq!(events[2..], [at(".meta/json/json#2"), at("json/json#2")]);
+    }
+
+    #[test]
+    fn a_token_goes_to_no_endpoint_in_the_clear() {
+        let refused = store("storage.example")
+            .archive(item("json#12"))
+            .expect_err("in the clear");
+        assert!(
+            refused.message.contains("storage.example is clear"),
+            "{refused}"
+        );
+        assert!(!refused.message.contains("ya29"), "{refused}");
     }
 
     #[test]
