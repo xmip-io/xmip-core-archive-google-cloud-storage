@@ -331,7 +331,7 @@ mod tests {
     #[test]
     fn an_interrupted_pair_is_completed_by_its_repeat_and_refuses_another_item() {
         let mut original = item("json#7");
-        original.data_type = "text/plain".to_string();
+        original.data_type = codec::mime::PLAIN_TEXT.to_string();
         let claim = Sidecar {
             data_type: original.data_type.clone(),
             identifier: original.identifier.clone(),

@@ -19,6 +19,8 @@ archive = { workspace = true }
 google_cloud_storage = { workspace = true }
 
 [dev-dependencies]
+# The media types' and header fields' names, each written once; for the tests only.
+codec = { workspace = true }
 # The tests archive the capability's fixture item (ADR-0044); the feature
 # is enabled here so it is never part of a production build.
 archive = { workspace = true, features = ["test-support"] }
